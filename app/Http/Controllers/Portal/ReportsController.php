@@ -982,7 +982,7 @@ class ReportsController extends Controller
                     'team_name' => $check->team_name,
                     'angler_name' => $check->angler_name,
                     'phone_number' => $check->angler_phone,
-                    'location_code' => $check->location_code,
+                    'location_code' => $check->location_code ?? '-',
                     'time_stamp' => Carbon::parse($check->time_stamp)->format('h:i A'),
                 ]);
 

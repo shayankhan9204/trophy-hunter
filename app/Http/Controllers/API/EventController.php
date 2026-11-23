@@ -36,7 +36,7 @@ class EventController extends Controller
 
         foreach ($events as $event) {
             $etu = $eventTeamUsers->firstWhere('event_id', $event->id);
-            $event->share_contact_data = $etu ? (bool)$etu->share_contact_data : false;
+            $event->share_contact_data = $etu ? (bool)$etu->share_contact_data : null;
         }
 
         return APIResponse::success('Events Fetched Successfully', [
@@ -62,7 +62,7 @@ class EventController extends Controller
             return APIResponse::error('You are not registered in this event');
         }
 
-        $event->share_contact_data = isset($team->pivot->share_contact_data) ? (bool)$team->pivot->share_contact_data : false;
+        $event->share_contact_data = isset($team->pivot->share_contact_data) ? (bool)$team->pivot->share_contact_data : null;
 
         $event->sponsor_images = $event->getSponsorImages();
         $eventCatches = EventCatch::with(['angler', 'specie'])
@@ -237,8 +237,12 @@ class EventController extends Controller
 
             // ── Safety Checks ────────────────────────────────────────────────
             if (!empty($request->safety_checks)) {
+                $locationCodeRule = $event->requiresSafetyLocationCode()
+                    ? 'required|string'
+                    : 'nullable|string';
+
                 $request->validate([
-                    'safety_checks.*.location_code' => 'required|string',
+                    'safety_checks.*.location_code' => $locationCodeRule,
                     'safety_checks.*.latitude'      => 'required',
                     'safety_checks.*.longitude'     => 'required',
                     'safety_checks.*.time_stamp'    => 'required',
@@ -257,22 +261,25 @@ class EventController extends Controller
                         continue;
                     }
 
-                    // Resolve the location area from the event's grid map
-                    $locationArea = $event->locationAreas()
-                        ->where('location_reference', $check['location_code'])
-                        ->first();
+                    $locationCode = $check['location_code'] ?? null;
+                    $locationArea = null;
+                    if ($locationCode !== null && $locationCode !== '') {
+                        // Skip silently if location code is invalid (don't fail the whole sync)
+                        $locationArea = $event->locationAreas()
+                            ->where('location_reference', $locationCode)
+                            ->first();
 
-                    // Skip silently if location code is invalid (don't fail the whole sync)
-                    if (!$locationArea) {
-                        continue;
+                        if (!$locationArea) {
+                            continue;
+                        }
                     }
 
                     EventSafetyCheck::create([
                         'event_id'               => $event->id,
                         'team_id'                => $check['team_id'],
                         'angler_id'              => $check['angler_id'],
-                        'event_location_area_id' => $locationArea->id,
-                        'location_code'          => $check['location_code'],
+                        'event_location_area_id' => $locationArea?->id,
+                        'location_code'          => $locationCode,
                         'latitude'               => $check['latitude'],
                         'longitude'              => $check['longitude'],
                         'time_stamp'             => $check['time_stamp'],
@@ -341,7 +348,15 @@ class EventController extends Controller
         try {
             $request->validate([
                 'event_id'      => 'required|integer|exists:events,id',
-                'location_code' => 'required|string',
+            ]);
+
+            $event = Event::findOrFail($request->event_id);
+            $locationCodeRule = $event->requiresSafetyLocationCode()
+                ? 'required|string'
+                : 'nullable|string';
+
+            $request->validate([
+                'location_code' => $locationCodeRule,
                 'latitude'      => 'required',
                 'longitude'     => 'required',
                 'time_stamp'    => 'required',
@@ -349,14 +364,12 @@ class EventController extends Controller
                 'angler_id'     => 'required',
             ]);
 
-            $event = Event::findOrFail($request->event_id);
+            $locationCode = $request->input('location_code');
+            $locationArea = $locationCode !== null && $locationCode !== ''
+                ? $event->locationAreas()->where('location_reference', $locationCode)->first()
+                : null;
 
-            // Resolve the location area from the event's grid map
-            $locationArea = $event->locationAreas()
-                ->where('location_reference', $request->location_code)
-                ->first();
-
-            if (!$locationArea) {
+            if ($locationCode !== null && $locationCode !== '' && !$locationArea) {
                 return APIResponse::error(
                     'The provided location_code does not match any location in this event grid map.'
                 );
@@ -366,8 +379,8 @@ class EventController extends Controller
                 'event_id'               => $request->event_id,
                 'team_id'                => $request->team_id,
                 'angler_id'              => $request->angler_id,
-                'event_location_area_id' => $locationArea->id,
-                'location_code'          => $request->location_code,
+                'event_location_area_id' => $locationArea?->id,
+                'location_code'          => $locationCode,
                 'latitude'               => $request->latitude,
                 'longitude'              => $request->longitude,
                 'time_stamp'             => $request->time_stamp,

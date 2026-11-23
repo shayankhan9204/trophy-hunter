@@ -72,4 +72,11 @@ class Event extends Model implements HasMedia
         return $this->hasMany(EventLocationArea::class);
     }
 
+    public function requiresSafetyLocationCode(): bool
+    {
+        return (bool) $this->has_im_safe
+            && (bool) $this->has_grid_map
+            && $this->locationAreas()->exists();
+    }
+
 }
