@@ -914,6 +914,10 @@ class ReportsController extends Controller
         $eventId = $request->get('event_id');
         $dateId = $request->get('date_id');
         $intervals = array_filter((array) $request->input('intervals', []));
+        $status = $request->get('status', 'marked');
+        if (!in_array($status, ['marked', 'not_marked', 'all'], true)) {
+            $status = 'marked';
+        }
         
         $dates = [];
         if ($eventId) {
@@ -971,13 +975,7 @@ class ReportsController extends Controller
                 });
             }
 
-            $finalRows = $matchedChecks
-                ->sortBy([
-                    ['team_name', 'asc'],
-                    ['angler_name', 'asc'],
-                    ['time_stamp', 'asc'],
-                ])
-                ->values()
+            $markedRows = $matchedChecks
                 ->map(fn ($check) => [
                     'team_name' => $check->team_name,
                     'angler_name' => $check->angler_name,
@@ -985,6 +983,51 @@ class ReportsController extends Controller
                     'location_code' => $check->location_code ?? '-',
                     'time_stamp' => Carbon::parse($check->time_stamp)->format('h:i A'),
                 ]);
+
+            $markedAnglerIds = $matchedChecks
+                ->pluck('angler_id')
+                ->unique()
+                ->values();
+
+            $roster = DB::table('event_team_user')
+                ->join('users', 'event_team_user.user_id', '=', 'users.id')
+                ->join('teams', 'event_team_user.team_id', '=', 'teams.id')
+                ->where('event_team_user.event_id', $eventId)
+                ->whereNull('event_team_user.deleted_at')
+                ->select(
+                    'event_team_user.team_id',
+                    'event_team_user.user_id as angler_id',
+                    'users.name as angler_name',
+                    'users.phone as angler_phone',
+                    'teams.name as team_name'
+                )
+                ->get();
+
+            $notMarkedRows = $roster
+                ->reject(fn ($angler) => $markedAnglerIds->contains($angler->angler_id))
+                ->map(fn ($angler) => [
+                    'team_name' => $angler->team_name,
+                    'angler_name' => $angler->angler_name,
+                    'phone_number' => $angler->angler_phone,
+                    'location_code' => '-',
+                    'time_stamp' => '-',
+                ]);
+
+            if ($status === 'marked') {
+                $finalRows = $markedRows;
+            } elseif ($status === 'not_marked') {
+                $finalRows = $notMarkedRows;
+            } else {
+                $finalRows = $markedRows->concat($notMarkedRows);
+            }
+
+            $finalRows = $finalRows
+                ->sortBy([
+                    ['team_name', 'asc'],
+                    ['angler_name', 'asc'],
+                    ['time_stamp', 'asc'],
+                ])
+                ->values();
 
             return response()->json(['data' => $finalRows]);
         }

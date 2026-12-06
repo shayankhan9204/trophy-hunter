@@ -26,7 +26,7 @@
                             <div class="card-body">
                                 <form class="im-safe-report-form">
                                     <div class="row sifu-filter-area">
-                                        <div class="col-md-4">
+                                        <div class="col-md-3">
                                             <div class="form-group mb-3">
                                                 <label for="event_id" class="form-label">Select Event</label>
                                                 <select name="event_id" id="event_id" class="form-control">
@@ -41,7 +41,7 @@
                                             </div>
                                         </div>
 
-                                        <div class="col-md-4">
+                                        <div class="col-md-3">
                                             <div class="form-group mb-3">
                                                 <label for="date_id">Select Date</label>
                                                 <select name="date_id" id="date_id" class="form-control">
@@ -55,11 +55,22 @@
                                             </div>
                                         </div>
 
-                                        <div class="col-md-4">
+                                        <div class="col-md-3">
                                             <div class="form-group mb-3">
                                                 <label>Select Time Intervals</label>
                                                 <select name="intervals[]" id="interval_select" multiple="multiple" class="form-control select2">
                                                     <!-- Options populated via JS -->
+                                                </select>
+                                            </div>
+                                        </div>
+
+                                        <div class="col-md-3">
+                                            <div class="form-group mb-3">
+                                                <label for="status">Check-in Status</label>
+                                                <select name="status" id="status" class="form-control">
+                                                    <option value="marked" {{ request('status', 'marked') === 'marked' ? 'selected' : '' }}>Marked Safe</option>
+                                                    <option value="not_marked" {{ request('status') === 'not_marked' ? 'selected' : '' }}>Not Marked Safe</option>
+                                                    <option value="all" {{ request('status') === 'all' ? 'selected' : '' }}>All Anglers</option>
                                                 </select>
                                             </div>
                                         </div>
@@ -109,6 +120,7 @@
                         request.event_id = $('#event_id').val();
                         request.date_id = $('#date_id').val();
                         request.intervals = $('#interval_select').val() || [];
+                        request.status = $('#status').val();
                     }
                 },
                 columns: [
@@ -171,6 +183,10 @@
 
             $('#date_id').on('change', function() {
                 fetchIntervals($(this).val());
+                table.ajax.reload();
+            });
+
+            $('#status').on('change', function() {
                 table.ajax.reload();
             });
 
