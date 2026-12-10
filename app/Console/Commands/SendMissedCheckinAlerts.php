@@ -11,13 +11,13 @@ use Illuminate\Support\Facades\Log;
 /**
  * Scans all active event dates and fires missed check-in SMS alerts
  * for any I'm Safe interval whose window has already closed AND whose
- * 10-minute grace period has elapsed.
+ * 15-minute grace period has elapsed.
  *
  * Timeline example (im_safe_interval = 30 min, event start = 05:00):
  *
- *   Interval 1  window 05:00–05:30  →  SMS fires from 05:40 until 06:10
- *   Interval 2  window 05:30–06:00  →  SMS fires from 06:10 until 06:40
- *   Interval 3  window 06:00–06:30  →  SMS fires from 06:40 until 07:10
+ *   Interval 1  window 05:00–05:30  →  SMS fires from 05:45 until 06:15
+ *   Interval 2  window 05:30–06:00  →  SMS fires from 06:15 until 06:45
+ *   Interval 3  window 06:00–06:30  →  SMS fires from 06:45 until 07:15
  *
  * The scheduler runs this every minute; the service's idempotency layer
  * (MissedCheckinAlertSent) ensures each contact is only messaged once
@@ -31,9 +31,9 @@ class SendMissedCheckinAlerts extends Command
 {
     /**
      * Minutes to wait after an interval window closes before sending the SMS.
-     * Matches the product requirement: "send SMS 10 minutes after I'm Safe interval passes".
+     * Send SMS 15 minutes after an I'm Safe interval ends.
      */
-    private const GRACE_MINUTES = 10;
+    private const GRACE_MINUTES = 15;
 
     protected $signature = 'missed-checkin:send-alerts
                             {--dry-run : Log which intervals would fire without sending any SMS}';
@@ -92,7 +92,7 @@ class SendMissedCheckinAlerts extends Command
      * ──────────────────────────
      * We subtract GRACE_MINUTES from $now to get $effectiveNow, then run the
      * floor() calculation against that shifted time. This makes the command
-     * "see" the world as if it were 10 minutes earlier, so an interval only
+     * "see" the world as if it were 15 minutes earlier, so an interval only
      * becomes "completed" (and therefore fireable) once 10 real minutes have
      * passed since its window closed.
      *
@@ -100,12 +100,12 @@ class SendMissedCheckinAlerts extends Command
      *
      *   Real now  │ effectiveNow │ floor(elapsed/30) │ Action
      *   ──────────┼──────────────┼───────────────────┼───────────────────────────
-     *   05:35     │ 05:25        │ 0                 │ nothing due yet
-     *   05:40     │ 05:30        │ 1                 │ fire interval 1 ✅
-     *   06:05     │ 05:55        │ 1                 │ still interval 1 (idempotent)
-     *   06:10     │ 06:00        │ 2                 │ fire interval 2 ✅
-     *   06:15     │ 06:05        │ 2                 │ still interval 2 (idempotent)
-     *   06:40     │ 06:30        │ 3                 │ fire interval 3 ✅
+     *   05:35     │ 05:20        │ 0                 │ nothing due yet
+     *   05:45     │ 05:30        │ 1                 │ fire interval 1
+     *   06:10     │ 05:55        │ 1                 │ still interval 1 (idempotent)
+     *   06:15     │ 06:00        │ 2                 │ fire interval 2
+     *   06:20     │ 06:05        │ 2                 │ still interval 2 (idempotent)
+     *   06:45     │ 06:30        │ 3                 │ fire interval 3
      *
      * Anti-backfill guard
      * ───────────────────

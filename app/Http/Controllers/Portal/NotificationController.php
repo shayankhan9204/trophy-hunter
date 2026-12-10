@@ -83,6 +83,7 @@ class NotificationController extends Controller
             if ($request->boolean('send_sms')) {
                 $this->sendNotificationSmsToAnglers(
                     (int) $validated['event_id'],
+                    $event->name,
                     $validated['title'],
                     $validated['message']
                 );
@@ -99,7 +100,7 @@ class NotificationController extends Controller
     /**
      * Send notification SMS to all registered anglers in the event.
      */
-    private function sendNotificationSmsToAnglers(int $eventId, string $title, string $message): void
+    private function sendNotificationSmsToAnglers(int $eventId, string $eventName, string $title, string $message): void
     {
         $anglers = DB::table('event_team_user')
             ->join('users', 'users.id', '=', 'event_team_user.user_id')
@@ -109,7 +110,7 @@ class NotificationController extends Controller
             ->distinct()
             ->get();
 
-        $smsBody     = "{$title}:\n\n{$message}";
+        $smsBody     = "Event: {$eventName}\n\n{$title}:\n\n{$message}";
         $sentCount   = 0;
         $failedCount = 0;
 
