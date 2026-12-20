@@ -185,13 +185,36 @@ class DistressService
             $memberLines[]  = "– {$member->name} ({$formattedPhone})";
         }
 
+        $sosAnglerCount = $sosTeamMembers->count();
+        $sosPersonsPhrase = "{$sosAnglerCount} " . ($sosAnglerCount === 1 ? 'person on board' : 'persons on board');
+
+        $sosMemberUserIds = $sosTeamMembers->pluck('id');
+        $sosBoatProfile = Profile::whereIn('user_id', $sosMemberUserIds)
+            ->where(function ($q) {
+                $q->whereNotNull('boat_registration')
+                  ->orWhereNotNull('boat_length')
+                  ->orWhereNotNull('boat_maker')
+                  ->orWhereNotNull('boat_color');
+            })
+            ->first() ?? Profile::whereIn('user_id', $sosMemberUserIds)->first();
+
+        $sosBoatReg   = $sosBoatProfile?->boat_registration ?: 'N/A';
+        $sosBoatLen   = $sosBoatProfile?->boat_length ?: 'N/A';
+        $sosBoatMake  = $sosBoatProfile?->boat_maker ?: 'N/A';
+        $sosBoatColor = $sosBoatProfile?->boat_color ?: 'N/A';
+
         $sosContactMessage = implode("\n", array_filter([
             'DISTRESS ALERT',
             "Event: {$event->name}",
             "Team: {$team->name}",
             "Distress Location: {$formattedCoords}",
-            "Time: {$timeString}",
-            'Registered Team Members:',
+            "Distress Time: {$timeString}",
+            "Persons on Board: {$sosPersonsPhrase}",
+            "Boat Registration: {$sosBoatReg}",
+            "Boat Length: {$sosBoatLen}",
+            "Boat Make: {$sosBoatMake}",
+            "Boat Colour: {$sosBoatColor}",
+            'Boat Anglers:',
             implode("\n", $memberLines),
         ]));
 
@@ -230,26 +253,6 @@ class DistressService
         $qualifyingTeamsData   = [];
 
         if (! empty($locationCode)) {
-            // Count registered anglers on board the SOS team
-            $sosAnglerCount = $sosTeamMembers->count();
-            $sosPersonsPhrase = "{$sosAnglerCount} " . ($sosAnglerCount === 1 ? 'person on board' : 'persons on board');
-
-            // Retrieve boat profile data from the SOS team members
-            $sosMemberUserIds = $sosTeamMembers->pluck('id');
-            $sosBoatProfile = Profile::whereIn('user_id', $sosMemberUserIds)
-                ->where(function ($q) {
-                    $q->whereNotNull('boat_registration')
-                      ->orWhereNotNull('boat_length')
-                      ->orWhereNotNull('boat_maker')
-                      ->orWhereNotNull('boat_color');
-                })
-                ->first() ?? Profile::whereIn('user_id', $sosMemberUserIds)->first();
-
-            $sosBoatReg   = $sosBoatProfile?->boat_registration ?: 'N/A';
-            $sosBoatLen   = $sosBoatProfile?->boat_length ?: 'N/A';
-            $sosBoatMake  = $sosBoatProfile?->boat_maker ?: 'N/A';
-            $sosBoatColor = $sosBoatProfile?->boat_color ?: 'N/A';
-
             // Build SMS describing the SOS team in distress
             $nearbyMessage = implode("\n", [
                 'DISTRESS ALERT',

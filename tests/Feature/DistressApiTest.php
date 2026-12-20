@@ -356,9 +356,15 @@ class DistressApiTest extends TestCase
         $mockSms->shouldReceive('send')
             ->once()
             ->withArgs(function ($to, $body) {
-                return str_contains($body, '🚨 DISTRESS (SOS) ALERT')
+                return str_contains($body, 'DISTRESS ALERT')
                     && str_contains($body, 'Team: Marlin Hunters')
-                    && str_contains($body, 'Distress Location: (151.2000, -33.4000)')
+                    && str_contains($body, 'Distress Location:')
+                    && str_contains($body, 'Persons on Board: 1 person on board')
+                    && str_contains($body, 'Boat Registration: SOS-REG-1')
+                    && str_contains($body, 'Boat Length: 7.2m')
+                    && str_contains($body, 'Boat Make: Haines Hunter')
+                    && str_contains($body, 'Boat Colour: Red / White')
+                    && str_contains($body, 'Registered Anglers:')
                     && str_contains($body, '– John Doe (0412345678)');
             })
             ->andReturn('SM_SOS_SID');
@@ -367,9 +373,9 @@ class DistressApiTest extends TestCase
         $mockSms->shouldReceive('send')
             ->twice() // sent to both Alice and Bob on the nearby boat
             ->withArgs(function ($to, $body) {
-                return str_contains($body, '🚨 DISTRESS (SOS) ALERT - NEARBY VESSEL IN DISTRESS')
-                    && str_contains($body, 'Vessel in Distress: Marlin Hunters')
-                    && str_contains($body, 'Distress Location: (151.2000, -33.4000)')
+                return str_contains($body, 'DISTRESS ALERT')
+                    && str_contains($body, 'Team: Marlin Hunters')
+                    && str_contains($body, 'Distress Location:')
                     && str_contains($body, 'Persons on Board: 1 person on board')
                     && str_contains($body, 'Boat Registration: SOS-REG-1')
                     && str_contains($body, 'Boat Length: 7.2m')

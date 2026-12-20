@@ -31,8 +31,8 @@ class DistressController extends Controller
             'event_id'  => ['required', 'integer', 'exists:events,id'],
             'team_id'   => ['required', 'integer'],
             'angler_id' => ['required', 'integer'],
-            'latitude'  => ['nullable', 'numeric'],
-            'longitude' => ['nullable', 'numeric'],
+            'latitude'  => ['nullable', 'numeric', 'between:-90,90'],
+            'longitude' => ['nullable', 'numeric', 'between:-180,180'],
         ]);
 
         if ($validator->fails()) {
